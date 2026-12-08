@@ -6,6 +6,7 @@ export default async (req) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return json(503, { error: "GEMINI_API_KEY is missing from Netlify environment variables." });
 
+  const functionStartedAt = Date.now();
   try {
     const body = await req.json();
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -37,9 +38,10 @@ Write natural, correct, clear Arabic when the user writes in Arabic. Avoid liter
         contents,
         generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
       }),
-      signal: AbortSignal.timeout(27000)
+      signal: AbortSignal.timeout(50000)
     });
 
+    console.log("OUS AI: Gemini response received", { status: response.status, elapsedMs: Date.now() - functionStartedAt });
     const raw = await response.text();
     let result;
     try {
@@ -66,7 +68,7 @@ Write natural, correct, clear Arabic when the user writes in Arabic. Avoid liter
     console.log("OUS AI: generation succeeded", { outputLength: reply.length });
     return json(200, { reply });
   } catch (error) {
-    console.error("OUS AI: function failure", error?.name, error?.message, error?.stack);
+    console.error("OUS AI: function failure", { name: error?.name, message: error?.message, elapsedMs: Date.now() - functionStartedAt, stack: error?.stack });
     const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
     return json(isTimeout ? 504 : 500, {
       error: isTimeout
