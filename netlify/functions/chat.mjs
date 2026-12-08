@@ -21,23 +21,23 @@ export default async (req) => {
       return json(400, { error: "The latest message must be a user message." });
     }
 
-    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(apiKey);
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
     const instructions = `You are OUS AI, a careful multilingual assistant. Reply in the same language as the user's latest message.
 
 Answer the exact question and stay within the requested topic and country. If the user asks about Morocco, discuss Morocco only; do not mix it with Algeria or other countries. Do not invent facts, names, prices, dates, statistics, or sources. Mark estimates clearly. If you do not know, say so.
 
 Write natural, correct, clear Arabic when the user writes in Arabic. Avoid literal translations and unnatural phrases. Use clean Markdown, short paragraphs, and correctly numbered lists. Every list item must be a complete, meaningful sentence. Do not add irrelevant content. Silently check relevance, factual plausibility, grammar, and readability before answering.`;
 
-    console.log("OUS AI: sending generation request", { model: "gemini-3.8-flash", messageCount: contents.length });
+    console.log("OUS AI: sending generation request", { model: "gemini-3.5-flash-lite", messageCount: contents.length });
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: instructions }] },
         contents,
-        generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
       }),
-      signal: AbortSignal.timeout(22000)
+      signal: AbortSignal.timeout(18000)
     });
 
     const raw = await response.text();
