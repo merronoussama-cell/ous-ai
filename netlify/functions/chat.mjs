@@ -37,7 +37,7 @@ Write natural, correct, clear Arabic when the user writes in Arabic. Avoid liter
         contents,
         generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
       }),
-      signal: AbortSignal.timeout(18000)
+      signal: AbortSignal.timeout(27000)
     });
 
     const raw = await response.text();
