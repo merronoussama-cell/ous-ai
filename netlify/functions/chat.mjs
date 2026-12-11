@@ -208,7 +208,7 @@ export default async (req) => {
       system_instruction: SYSTEM_INSTRUCTION,
       generation_config: {
         thinking_level: thinkingLevel,
-        max_output_tokens: 4096
+        max_output_tokens: 8192
       },
       store: true
     };
@@ -267,6 +267,11 @@ export default async (req) => {
         return json(502, { error: "Gemini rejected the request. The model, file type, or tool configuration may not be supported.", details: message });
       }
       return json(502, { error: "Gemini API error (HTTP " + response.status + ").", details: message });
+    }
+
+    if (result?.status === "incomplete") {
+      console.error("OUS AI: response incomplete", { elapsedMs: Date.now() - startedAt });
+      return json(502, { error: "Gemini stopped before completing the answer. Try the Fast or Thinking level, or shorten the request." });
     }
 
     const extracted = extractResponse(result);
