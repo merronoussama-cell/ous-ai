@@ -57,7 +57,7 @@ function json(statusCode, body) {
 }
 
 function collectUrls(text) {
-  const matches = String(text || "").match(/https?:\\/\\/[^\\s<>"'`]+/gi) || [];
+  const matches = String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || [];
   const urls = [];
   for (const match of matches) {
     const cleaned = match.replace(/[),.!?;:]+$/g, "");
@@ -66,9 +66,9 @@ function collectUrls(text) {
       const host = url.hostname.toLowerCase();
       const privateHost =
         host === "localhost" || host.endsWith(".local") ||
-        /^127\\./.test(host) || /^10\\./.test(host) ||
-        /^192\\.168\\./.test(host) || /^169\\.254\\./.test(host) ||
-        /^172\\.(1[6-9]|2\\d|3[01])\\./.test(host) ||
+        /^127\./.test(host) || /^10\./.test(host) ||
+        /^192\.168\./.test(host) || /^169\.254\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
         host === "::1" || host === "[::1]";
       if ((url.protocol === "https:" || url.protocol === "http:") &&
           !url.username && !url.password && !privateHost &&
@@ -84,7 +84,7 @@ function collectUrls(text) {
 }
 
 function asksForWebSearch(text) {
-  return /\\b(search|browse|look up|find online|latest|most recent|current|today|right now|this week|news|updates|price today|2026)\\b|ابحث|تصفح|على الإنترنت|في الانترنت|آخر الأخبار|اخر الاخبار|أحدث|احدث|حالياً|حاليا|اليوم|الآن|الان|هذا الأسبوع|هذا الاسبوع|مستجدات|الأخبار|الاخبار|السعر الحالي|الأسعار الحالية|اخبرني عن آخر|ما الجديد/i.test(String(text || ""));
+  return /\b(search|browse|look up|find online|latest|most recent|current|today|right now|this week|news|updates|price today|2026)\b|ابحث|تصفح|على الإنترنت|في الانترنت|آخر الأخبار|اخر الاخبار|أحدث|احدث|حالياً|حاليا|اليوم|الآن|الان|هذا الأسبوع|هذا الاسبوع|مستجدات|الأخبار|الاخبار|السعر الحالي|الأسعار الحالية|اخبرني عن آخر|ما الجديد/i.test(String(text || ""));
 }
 
 function extractResponse(interaction) {
@@ -161,7 +161,7 @@ export default async (req) => {
     let attachmentInfo = null;
 
     if (attachment) {
-      const name = String(attachment.name || "attachment").replace(/[\\r\\n\\0]/g, "").slice(0, 180);
+      const name = String(attachment.name || "attachment").replace(/[\r\n\0]/g, "").slice(0, 180);
       const mimeType = String(attachment.mimeType || "").toLowerCase().split(";")[0].trim();
 
       if (TEXT_MIME_TYPES.has(mimeType)) {
