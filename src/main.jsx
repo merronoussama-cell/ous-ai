@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Bot, Plus, Send, Paperclip, Image, Menu, Sun, Moon, Globe,
@@ -63,6 +63,44 @@ async function prepareAttachment(file) {
   return { name: file.name, mimeType, data: await readBase64(file) };
 }
 
+
+async function pollForCompletion(interactionId, onProgress) {
+  const deadline = Date.now() + 15 * 60 * 1000;
+
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+
+    const response = await fetch(
+      "/.netlify/functions/chat?id=" + encodeURIComponent(interactionId),
+      { method: "GET", cache: "no-store" }
+    );
+
+    const raw = await response.text();
+    let data;
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      throw new Error("The status endpoint returned an unreadable response.");
+    }
+
+    if (response.status === 202 || ["in_progress", "queued", "requires_action"].includes(data.status)) {
+      onProgress?.(Date.now());
+      continue;
+    }
+
+    if (!response.ok) {
+      const details = data.details ? "\\n" + data.details : "";
+      throw new Error((data.error || "Could not retrieve the completed answer.") + details);
+    }
+
+    if (data.status === "completed" && data.reply) return data;
+    if (data.reply) return data;
+    throw new Error(data.error || "The task ended without returning an answer.");
+  }
+
+  throw new Error("This request is still running after 15 minutes. Start a new chat or try a shorter request.");
+}
+
 function getUrls(text) {
   return (String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || []).map(url => url.replace(/[),.!?;:]+$/g, ""));
 }
@@ -75,6 +113,8 @@ function App() {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [loadingLabel, setLoadingLabel] = useState("Thinking...");
+  const [loadingDescription, setLoadingDescription] = useState("");
   const [searchMode, setSearchMode] = useState("auto");
   const [thinkingLevel, setThinkingLevel] = useState("medium");
   const [interactionId, setInteractionId] = useState(null);
@@ -83,16 +123,7 @@ function App() {
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  const hasUrl = getUrls(value).length > 0;
-  const activityText = useMemo(() => {
-    const parts = [];
-    if (searchMode === "on") parts.push("Google Search is enabled");
-    else if (searchMode === "auto") parts.push("Web search is automatic for current or research questions");
-    if (hasUrl) parts.push("Public links will be opened with URL Context");
-    if (file) parts.push("The selected attachment will be sent to Gemini for analysis");
-    parts.push("Thinking level: " + thinkingLevel);
-    return parts.join(". ") + ".";
-  }, [searchMode, hasUrl, file, thinkingLevel]);
+
 
   const newChat = () => {
     setMessages([]);
@@ -138,6 +169,14 @@ function App() {
     setSendError("");
     setLoading(true);
     setLoadingDetails(false);
+    setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Opening the link..." : "Thinking...");
+    const detailParts = [];
+    if (searchMode === "on") detailParts.push("Google Search is enabled.");
+    else if (searchMode === "auto") detailParts.push("Web search activates automatically for current or research questions.");
+    if (getUrls(text).length) detailParts.push("The public link will be inspected with URL Context.");
+    if (selectedFile) detailParts.push("The attachment will be sent to Gemini for analysis.");
+    detailParts.push("Thinking level: " + thinkingLevel + ".");
+    setLoadingDescription(detailParts.join(" "));
 
     let attachment = null;
     try {
@@ -167,6 +206,17 @@ function App() {
         const details = data.details ? "\\n" + data.details : "";
         throw new Error((data.error || "AI request failed (HTTP " + response.status + ").") + details);
       }
+
+      if (data.status === "in_progress" || data.status === "queued" || (data.interactionId && !data.reply)) {
+        if (!data.interactionId) throw new Error("Gemini started a task but did not return its ID.");
+        setInteractionId(data.interactionId);
+        setLoadingLabel("Working on your request...");
+        data = await pollForCompletion(data.interactionId, (startedAt) => {
+          const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+          setLoadingLabel(elapsedSeconds > 30 ? "Still working through the request..." : "Working on your request...");
+        });
+      }
+
       if (!data.reply) throw new Error("The AI service completed but returned an empty answer.");
 
       if (data.interactionId) setInteractionId(data.interactionId);
@@ -291,11 +341,11 @@ function App() {
                 <div className="message assistant loading-message">
                   <div className="msg-avatar"><Sparkles size={16}/></div>
                   <div className="msg-body">
-                    <div className="message-heading"><b>OUS AI</b><span className="thinking-label"><LoaderCircle size={13}/> Thinking...</span></div>
+                    <div className="message-heading"><b>OUS AI</b><span className="thinking-label"><LoaderCircle size={13}/> {loadingLabel}</span></div>
                     <button className="details-toggle" onClick={() => setLoadingDetails(open => !open)}>
                       Details <ChevronDown size={13} className={loadingDetails ? "rotated" : ""}/>
                     </button>
-                    {loadingDetails && <p className="activity-details">{activityText}</p>}
+                    {loadingDetails && <p className="activity-details">{loadingDescription}</p>}
                   </div>
                 </div>
               )}
