@@ -44,7 +44,7 @@ For local serverless-function testing, use the Netlify CLI and set the environme
 
 ## Privacy and conversation state
 
-Prompts and uploaded files are sent to Google's Gemini API for processing. The application must not be used to upload passwords, payment details, or confidential documents. The current browser session keeps the latest Gemini interaction ID in React state; starting a new chat clears that local reference. This repository does not currently provide user accounts, server-side chat history, or an application database.
+Prompts and uploaded files are sent to Google's Gemini API for processing. The application must not be used to upload passwords, payment details, or confidential documents. The current browser session keeps the latest Gemini interaction ID in React state; starting a new chat clears that local reference. Because stateful Interactions are enabled for background execution and chat continuity, Google stores interaction inputs, steps, and outputs server-side for up to 7 days. This repository does not provide user accounts, its own chat-history database, or a separate application database.
 
 ## Verification status
 
