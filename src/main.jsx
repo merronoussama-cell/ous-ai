@@ -65,16 +65,34 @@ async function prepareAttachment(file) {
 
 
 async function pollForCompletion(interactionId, onProgress) {
-  const deadline = Date.now() + 15 * 60 * 1000;
+  const pollStartedAt = Date.now();
+  const deadline = pollStartedAt + 15 * 60 * 1000;
+  let consecutiveFailures = 0;
 
   while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 3000));
 
-    const response = await fetch(
-      "/.netlify/functions/chat?id=" + encodeURIComponent(interactionId),
-      { method: "GET", cache: "no-store" }
-    );
+    let response;
+    try {
+      response = await fetch(
+        "/.netlify/functions/chat?id=" + encodeURIComponent(interactionId),
+        { method: "GET", cache: "no-store" }
+      );
+    } catch (error) {
+      consecutiveFailures += 1;
+      if (consecutiveFailures > 5) throw new Error("Connection to OUS AI was lost while checking the result. Please try again.");
+      onProgress?.(Date.now() - pollStartedAt);
+      continue;
+    }
 
+    if (response.status === 429 || response.status >= 500) {
+      consecutiveFailures += 1;
+      if (consecutiveFailures > 5) throw new Error("The result service is temporarily unavailable. Please try again.");
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      onProgress?.(Date.now() - pollStartedAt);
+      continue;
+    }
+    consecutiveFailures = 0;
     const raw = await response.text();
     let data;
     try {
@@ -84,7 +102,7 @@ async function pollForCompletion(interactionId, onProgress) {
     }
 
     if (response.status === 202 || ["in_progress", "queued", "requires_action"].includes(data.status)) {
-      onProgress?.(Date.now());
+      onProgress?.(Date.now() - pollStartedAt);
       continue;
     }
 
@@ -211,8 +229,8 @@ function App() {
         if (!data.interactionId) throw new Error("Gemini started a task but did not return its ID.");
         setInteractionId(data.interactionId);
         setLoadingLabel("Working on your request...");
-        data = await pollForCompletion(data.interactionId, (startedAt) => {
-          const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+        data = await pollForCompletion(data.interactionId, (elapsedMs) => {
+          const elapsedSeconds = Math.floor(elapsedMs / 1000);
           setLoadingLabel(elapsedSeconds > 30 ? "Still working through the request..." : "Working on your request...");
         });
       }
