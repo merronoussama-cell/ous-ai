@@ -105,9 +105,14 @@ function extractResponse(interaction) {
         if (block?.type === "text" && block.text) outputBlocks.push(block.text);
         for (const annotation of block?.annotations || []) {
           if (annotation?.type === "url_citation" && typeof annotation.url === "string") {
-            let title = annotation.title || annotation.url;
-            try { title = annotation.title || new URL(annotation.url).hostname; } catch {}
-            sources.push({ title: String(title).slice(0, 180), url: annotation.url });
+            try {
+              const citedUrl = new URL(annotation.url);
+              if (citedUrl.protocol !== "https:" && citedUrl.protocol !== "http:") continue;
+              const title = String(annotation.title || citedUrl.hostname).slice(0, 180);
+              sources.push({ title, url: citedUrl.toString() });
+            } catch {
+              // Ignore invalid citation URLs.
+            }
           }
         }
       }
