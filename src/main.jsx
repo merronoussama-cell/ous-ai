@@ -425,7 +425,7 @@ function App() {
                 </div>
               </div>
             </div>
-            <div className="privacy-note">Messages and uploaded files are processed by Google Gemini. Do not upload passwords, payment details, or confidential files.</div>
+            <div className="privacy-note">Messages and uploaded files are processed and interactions are stored by Google Gemini for up to 7 days to support chat continuity. Do not upload passwords, payment details, or confidential files.</div>
             <div className="disclaimer">OUS AI can make mistakes. Check important information and open sources to verify.</div>
             {sendError && <div className="send-error" role="status">{sendError}</div>}
           </div>
