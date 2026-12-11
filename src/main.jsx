@@ -206,7 +206,7 @@ function App() {
           <div className="side-item"><FileText size={17}/> File analysis <small>Ready</small></div>
           <div className="side-bottom">
             <div className="avatar">O</div>
-            <div><b>Guest</b><small>Private browser session</small></div>
+            <div><b>Guest</b><small>Guest session</small></div>
           </div>
         </aside>
       )}
