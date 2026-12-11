@@ -92,9 +92,6 @@ function collectUrls(text) {
   return urls;
 }
 
-function asksForWebSearch(text) {
-  return /\b(search|browse|look up|find online|latest|most recent|current|today|right now|this week|news|updates|price today|2026)\b|ابحث|تصفح|على الإنترنت|في الانترنت|آخر الأخبار|اخر الاخبار|أحدث|احدث|حالياً|حاليا|اليوم|الآن|الان|هذا الأسبوع|هذا الاسبوع|مستجدات|الأخبار|الاخبار|السعر الحالي|الأسعار الحالية|اخبرني عن آخر|ما الجديد/i.test(String(text || ""));
-}
 
 function extractResponse(interaction) {
   const steps = Array.isArray(interaction?.steps) ? interaction.steps : [];
@@ -280,7 +277,7 @@ export default async (req) => {
     }
 
     const urls = collectUrls(text);
-    const shouldSearch = searchMode === "on" || (searchMode === "auto" && asksForWebSearch(text));
+    const shouldSearch = searchMode !== "off";
     const tools = [];
     if (urls.length) tools.push({ type: "url_context" });
     if (shouldSearch) tools.push({ type: "google_search" });
