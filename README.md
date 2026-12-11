@@ -1,17 +1,37 @@
 # OUS AI
 
-A multilingual, responsive React + Vite starter for an AI assistant platform.
+OUS AI is a multilingual AI assistant built with React, Vite, Netlify Functions, and the Gemini Interactions API.
 
-## Current stage
+## Current capabilities
 
-This is **Phase 1: interface foundation**. It includes:
-- Responsive chat-style interface
-- Arabic, English, Spanish, and French UI labels (language selector includes more languages)
-- Light/dark theme
-- New-chat interaction and demo-only local conversation
-- Mobile sidebar
+- Multilingual text conversation with conversation continuation during the current browser session.
+- Optional Google Search grounding for current information and online research.
+- URL Context for inspecting public links supplied in a message.
+- Image understanding for PNG, JPEG, WebP, and BMP uploads.
+- Document understanding for PDF and supported Microsoft Office / OpenDocument files.
+- Text-file reading for TXT, Markdown, CSV, JSON, HTML, and XML.
+- Fast, Thinking, and Deep reasoning levels.
+- Source links from Gemini's returned URL-citation annotations.
+- Responsive interface with dark and light themes.
 
-The assistant replies are demo placeholders. No AI API is connected yet.
+## Upload and access limits
+
+- One attachment at a time.
+- Maximum upload size in the interface: 3 MB per file.
+- Supported uploads depend on Gemini's accepted MIME types and the API key's model access.
+- Web link reading is limited to public pages that Google URL Context can retrieve. Pages requiring sign-in, paywalls, blocked pages, videos, and other unsupported content may not be readable.
+- Web search and Gemini model usage are subject to the Google AI Studio project's quotas, rate limits, and billing terms.
+- Netlify synchronous functions have a maximum execution limit of 60 seconds. OUS AI stops its Gemini call after 52 seconds to leave a safety margin. Very complex research or Deep reasoning tasks may still exceed this window.
+
+## Deploy on Netlify
+
+1. Import this GitHub repository into Netlify.
+2. Build command: `npm run build`
+3. Publish directory: `dist`
+4. Functions directory: `netlify/functions`
+5. In Netlify environment variables, add `GEMINI_API_KEY` with your Google AI Studio API key. Keep the secret server-side; never add it to a frontend variable such as `VITE_GEMINI_API_KEY`.
+6. Optional: set `GEMINI_MODEL` to override the default model `gemini-3.8-flash`.
+7. Trigger a production deploy after saving the environment variables.
 
 ## Run locally
 
@@ -20,22 +40,12 @@ npm install
 npm run dev
 ```
 
-## Build
+For local serverless-function testing, use the Netlify CLI and set the environment variables in your local environment. Do not commit a real API key or a `.env` file.
 
-```bash
-npm run build
-```
+## Privacy and conversation state
 
-## Deploy on Netlify
+Prompts and uploaded files are sent to Google's Gemini API for processing. The application must not be used to upload passwords, payment details, or confidential documents. The current browser session keeps the latest Gemini interaction ID in React state; starting a new chat clears that local reference. This repository does not currently provide user accounts, server-side chat history, or an application database.
 
-1. Push this project to a GitHub repository.
-2. In Netlify, choose **Add new project → Import an existing project**.
-3. Select the `ous-ai` repository.
-4. Build command: `npm run build`
-5. Publish directory: `dist`
-6. Deploy.
+## Verification status
 
-## Security
-
-Do not put API keys in frontend files or variables beginning with `VITE_`.
-The next phase will add a server-side proxy/worker so credentials remain private.
+A GitHub commit only saves source code. The new features must be deployed to Netlify and tested with a valid `GEMINI_API_KEY` before they can be considered production-verified.
