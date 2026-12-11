@@ -270,7 +270,7 @@ function App() {
             <span>OUS <b>AI</b></span>
             <button className="icon-btn close" onClick={() => setSidebar(false)} aria-label="Close menu"><X size={17}/></button>
           </div>
-          <button className="new-chat" onClick={newChat}><Plus size={18}/> New chat</button>
+          <button className="new-chat" onClick={newChat} disabled={loading}><Plus size={18}/> New chat</button>
           <div className="side-label">WORKSPACE</div>
           <div className="side-item active"><MessageSquare size={17}/> Chat</div>
           <div className="side-item"><Globe size={17}/> Web research <small>Ready</small></div>
