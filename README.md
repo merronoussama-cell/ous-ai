@@ -21,7 +21,7 @@ OUS AI is a multilingual AI assistant built with React, Vite, Netlify Functions,
 - Supported uploads depend on Gemini's accepted MIME types and the API key's model access.
 - Web link reading is limited to public pages that Google URL Context can retrieve. Pages requiring sign-in, paywalls, blocked pages, videos, and other unsupported content may not be readable.
 - Web search and Gemini model usage are subject to the Google AI Studio project's quotas, rate limits, and billing terms.
-- Netlify synchronous functions have a maximum execution limit of 60 seconds. OUS AI stops its Gemini call after 52 seconds to leave a safety margin. Very complex research or Deep reasoning tasks may still exceed this window.
+- Gemini requests run as background Interactions. Netlify starts the task and then the browser polls for its result, so the model's research/thinking time does not occupy one synchronous Netlify request. The browser currently polls for up to 15 minutes. Starting a task and each status check still require a working Netlify deployment and Gemini API access.
 
 ## Deploy on Netlify
 
