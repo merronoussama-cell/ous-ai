@@ -177,7 +177,7 @@ function apiError(status, data) {
 
 async function getInteraction(req, apiKey) {
   const id = new URL(req.url).searchParams.get("id") || "";
-  if (!/^v[0-9]+_[A-Za-z0-9_-]{8,200}$/.test(id)) {
+  if (!/^v[0-9]+_[A-Za-z0-9_-]{1,200}$/.test(id)) {
     return json(400, { error: "A valid interaction ID is required." });
   }
 
@@ -302,7 +302,7 @@ export default async (req) => {
     };
 
     const previousInteractionId = String(body?.previousInteractionId || "");
-    if (/^v[0-9]+_[A-Za-z0-9_-]{8,200}$/.test(previousInteractionId)) {
+    if (/^v[0-9]+_[A-Za-z0-9_-]{1,200}$/.test(previousInteractionId)) {
       requestPayload.previous_interaction_id = previousInteractionId;
     }
     if (tools.length) requestPayload.tools = tools;
