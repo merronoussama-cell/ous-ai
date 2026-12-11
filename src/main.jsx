@@ -68,9 +68,10 @@ async function pollForCompletion(interactionId, onProgress) {
   const pollStartedAt = Date.now();
   const deadline = pollStartedAt + 15 * 60 * 1000;
   let consecutiveFailures = 0;
+  let pollDelayMs = 3000;
 
   while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    await new Promise(resolve => setTimeout(resolve, pollDelayMs));
 
     let response;
     try {
@@ -102,6 +103,7 @@ async function pollForCompletion(interactionId, onProgress) {
     }
 
     if (response.status === 202 || ["in_progress", "queued", "requires_action"].includes(data.status)) {
+      pollDelayMs = Math.min(Math.round(pollDelayMs * 1.45), 12000);
       onProgress?.(Date.now() - pollStartedAt);
       continue;
     }
@@ -248,6 +250,7 @@ function App() {
     } catch (error) {
       const message = String(error?.message || "Unknown error.");
       setSendError(message);
+      if (selectedFile) setFile(selectedFile);
       setMessages(old => [...old, { role: "assistant", text: "I couldn't complete that request.\n\n" + message, isError: true }]);
     } finally {
       setLoading(false);
