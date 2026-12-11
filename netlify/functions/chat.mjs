@@ -283,6 +283,9 @@ export default async (req) => {
     if (shouldSearch) tools.push({ type: "google_search" });
 
     let prompt = text || "Please inspect the attached file and explain its contents.";
+    if (searchMode === "on") {
+      prompt = "You must research this request with Google Search and cite the sources you use.\\n\\n" + prompt;
+    }
     if (urls.length) {
       prompt += "\n\nThe user supplied these public URLs for inspection: " + urls.join(", ") +
         ". Retrieve the actual page contents with URL Context. Report clearly if any page could not be retrieved.";
