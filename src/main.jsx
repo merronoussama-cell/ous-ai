@@ -64,7 +64,7 @@ async function prepareAttachment(file) {
 }
 
 function getUrls(text) {
-  return (String(text || "").match(/https?:\\/\\/[^\\s<>"'`]+/gi) || []).map(url => url.replace(/[),.!?;:]+$/g, ""));
+  return (String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || []).map(url => url.replace(/[),.!?;:]+$/g, ""));
 }
 
 function App() {
