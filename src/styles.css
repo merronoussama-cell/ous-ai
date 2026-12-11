@@ -78,3 +78,5 @@
  .capability-grid{grid-template-columns:1fr}
  .mode-chip span{display:none}
 }
+
+.privacy-note{max-width:760px;margin:8px auto 0;text-align:center;color:var(--muted);font-size:10px;line-height:1.5}
