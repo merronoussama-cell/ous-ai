@@ -76,7 +76,7 @@ async function pollForCompletion(interactionId, onProgress) {
     let response;
     try {
       response = await fetch(
-        "/.netlify/functions/chat?id=" + encodeURIComponent(interactionId),
+        "/api/chat?id=" + encodeURIComponent(interactionId),
         { method: "GET", cache: "no-store" }
       );
     } catch (error) {
@@ -202,7 +202,7 @@ function App() {
     try {
       if (selectedFile) attachment = await prepareAttachment(selectedFile);
 
-      const response = await fetch("/.netlify/functions/chat", {
+      const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
