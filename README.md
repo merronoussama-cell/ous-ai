@@ -1,37 +1,25 @@
 # OUS AI
 
-OUS AI is a multilingual AI assistant built with React, Vite, Netlify Functions, and the Gemini Interactions API.
+OUS AI is a multilingual chat assistant with a React/Vite frontend and a Vercel serverless API. The current integration uses NVIDIA's hosted Nemotron API.
 
-## Current capabilities
+## Current integration
 
-- Multilingual text conversation with conversation continuation during the current browser session.
-- Optional Google Search grounding for current information and online research.
-- URL Context for inspecting public links supplied in a message.
-- Image understanding for PNG, JPEG, WebP, and BMP uploads.
-- Document understanding for PDF and supported Microsoft Office / OpenDocument files.
-- Text-file reading for TXT, Markdown, CSV, JSON, HTML, and XML.
-- Fast, Thinking, and Deep reasoning levels.
-- Source links from Gemini's returned URL-citation annotations.
-- Responsive interface with dark and light themes.
+- Model: `nvidia/nemotron-3-ultra-550b-a55b`
+- API endpoint: `https://integrate.api.nvidia.com/v1/chat/completions`
+- The NVIDIA API key is read only on the server from `NVIDIA_API_KEY`.
+- Conversation history is sent with each request from the current browser session.
+- Reasoning levels: Fast, Thinking, and Deep.
+- Text-file analysis: TXT, Markdown, CSV, JSON, HTML, and XML.
+- The current model integration accepts text input only. Image and binary document understanding are not enabled.
+- Live web search and URL fetching are not connected in this deployment. The assistant must not claim to have opened links or verified live information.
 
-## Upload and access limits
+## Deploy on Vercel
 
-- One attachment at a time.
-- Maximum upload size in the interface: 3 MB per file.
-- Supported uploads depend on Gemini's accepted MIME types and the API key's model access.
-- Web link reading is limited to public pages that Google URL Context can retrieve. Pages requiring sign-in, paywalls, blocked pages, videos, and other unsupported content may not be readable.
-- Web search and Gemini model usage are subject to the Google AI Studio project's quotas, rate limits, and billing terms.
-- Gemini requests run as background Interactions. Netlify starts the task and then the browser polls for its result, so the model's research/thinking time does not occupy one synchronous Netlify request. The browser currently polls for up to 15 minutes. Starting a task and each status check still require a working Netlify deployment and Gemini API access.
-
-## Deploy on Netlify
-
-1. Import this GitHub repository into Netlify.
-2. Build command: `npm run build`
-3. Publish directory: `dist`
-4. Functions directory: `netlify/functions`
-5. In Netlify environment variables, add `GEMINI_API_KEY` with your Google AI Studio API key. Keep the secret server-side; never add it to a frontend variable such as `VITE_GEMINI_API_KEY`.
-6. Optional: set `GEMINI_MODEL` to override the default model `gemini-3.8-flash`.
-7. Trigger a production deploy after saving the environment variables.
+1. Import this repository into Vercel.
+2. Use the default Vite build settings: build command `npm run build`, output directory `dist`.
+3. Add `NVIDIA_API_KEY` in Project Settings → Environment Variables. Keep it server-side; never use a `VITE_` prefix for this secret.
+4. Enable the variable for the deployment environments you use (Preview and Production).
+5. Redeploy after changing environment variables.
 
 ## Run locally
 
@@ -40,12 +28,12 @@ npm install
 npm run dev
 ```
 
-For local serverless-function testing, use the Netlify CLI and set the environment variables in your local environment. Do not commit a real API key or a `.env` file.
+The frontend expects the serverless endpoint at `/api/chat`. For production-like local API testing, use Vercel's local development tooling and set `NVIDIA_API_KEY` in your local environment. Never commit API keys or `.env` files.
 
-## Privacy and conversation state
+## Privacy and limitations
 
-Prompts and uploaded files are sent to Google's Gemini API for processing. The application must not be used to upload passwords, payment details, or confidential documents. The current browser session keeps the latest Gemini interaction ID in React state; starting a new chat clears that local reference. Because stateful Interactions are enabled for background execution and chat continuity, Google stores interaction inputs, steps, and outputs server-side for up to 7 days. This repository does not provide user accounts, its own chat-history database, or a separate application database.
+Prompts and supported text attachments are sent to NVIDIA's hosted model API. Do not submit passwords, payment details, or confidential information. This repository does not currently provide user accounts or persistent server-side chat history.
 
 ## Verification status
 
-A GitHub commit only saves source code. The new features must be deployed to Netlify and tested with a valid `GEMINI_API_KEY` before they can be considered production-verified.
+A GitHub commit or successful Vercel build does not prove the external model API is working. Test a real message on the deployed Preview and confirm a successful response before promoting it to Production.
