@@ -1,0 +1,17 @@
+OUS AI is an experimental language model project.
+We are learning how computers process language.
+A language model learns patterns from examples of text.
+During training, the model reads a sequence and predicts the next character.
+The model begins with random parameters.
+Training adjusts these parameters to reduce prediction error.
+A small model cannot know everything and may produce incorrect answers.
+Good training data should be clear, useful, legal to use, and free of private information.
+Arabic is written from right to left.
+هذا نص تجريبي لمشروع أوس للذكاء الاصطناعي.
+نتعلم كيف تعالج الحواسيب اللغة وكيف تتوقع النماذج النصوص.
+يبدأ النموذج بمعاملات عشوائية ثم تتغير هذه المعاملات أثناء التدريب.
+يجب أن تكون بيانات التدريب واضحة ومرخصة وخالية من المعلومات الخاصة.
+لا يعني نجاح التدريب أن النموذج أصبح ذكيا أو دقيقا.
+نختبر النموذج ونقيس الأخطاء ثم نحسن البيانات وطريقة التدريب.
+الهدف الأول هو بناء نموذج صغير يعمل من دون واجهة برمجية لنموذج تجاري.
+بعد ذلك نوسع البيانات ونحسن البنية ونضيف قدرات المحادثة تدريجيا.
