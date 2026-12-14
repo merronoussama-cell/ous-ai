@@ -49,7 +49,10 @@ async function prepareAttachment(file) {
   const extension = file.name.split(".").pop()?.toLowerCase() || "";
   const mimeType = MIME_BY_EXTENSION[extension] || file.type;
   if (!Object.values(MIME_BY_EXTENSION).includes(mimeType)) {
-    throw new Error("This file type is not supported. Choose an image, PDF, Word, Excel, PowerPoint, OpenDocument, TXT, Markdown, CSV, JSON, or HTML file.");
+    throw new Error("This file type is not supported.");
+  }
+  if (!TEXT_MIME_TYPES.has(mimeType)) {
+    throw new Error("Nemotron currently accepts text files only: TXT, Markdown, CSV, JSON, HTML, or XML.");
   }
   if (file.size > MAX_FILE_BYTES) {
     throw new Error("This file is larger than 3 MB. Please compress it or choose a smaller file.");
@@ -63,63 +66,6 @@ async function prepareAttachment(file) {
   return { name: file.name, mimeType, data: await readBase64(file) };
 }
 
-
-async function pollForCompletion(interactionId, onProgress) {
-  const pollStartedAt = Date.now();
-  const deadline = pollStartedAt + 15 * 60 * 1000;
-  let consecutiveFailures = 0;
-  let pollDelayMs = 3000;
-
-  while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, pollDelayMs));
-
-    let response;
-    try {
-      response = await fetch(
-        "/api/chat?id=" + encodeURIComponent(interactionId),
-        { method: "GET", cache: "no-store" }
-      );
-    } catch (error) {
-      consecutiveFailures += 1;
-      if (consecutiveFailures > 5) throw new Error("Connection to OUS AI was lost while checking the result. Please try again.");
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-
-    if (response.status === 429 || response.status >= 500) {
-      consecutiveFailures += 1;
-      if (consecutiveFailures > 5) throw new Error("The result service is temporarily unavailable. Please try again.");
-      await new Promise(resolve => setTimeout(resolve, 5000));
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-    consecutiveFailures = 0;
-    const raw = await response.text();
-    let data;
-    try {
-      data = raw ? JSON.parse(raw) : {};
-    } catch {
-      throw new Error("The status endpoint returned an unreadable response.");
-    }
-
-    if (response.status === 202 || ["in_progress", "queued", "requires_action"].includes(data.status)) {
-      pollDelayMs = Math.min(Math.round(pollDelayMs * 1.45), 12000);
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-
-    if (!response.ok) {
-      const details = data.details ? "\\n" + data.details : "";
-      throw new Error((data.error || "Could not retrieve the completed answer.") + details);
-    }
-
-    if (data.status === "completed" && data.reply) return data;
-    if (data.reply) return data;
-    throw new Error(data.error || "The task ended without returning an answer.");
-  }
-
-  throw new Error("This request is still running after 15 minutes. Start a new chat or try a shorter request.");
-}
 
 function getUrls(text) {
   return (String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || []).map(url => url.replace(/[),.!?;:]+$/g, ""));
@@ -135,9 +81,7 @@ function App() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState("Thinking...");
   const [loadingDescription, setLoadingDescription] = useState("");
-  const [searchMode, setSearchMode] = useState("auto");
   const [thinkingLevel, setThinkingLevel] = useState("medium");
-  const [interactionId, setInteractionId] = useState(null);
   const [fileError, setFileError] = useState("");
   const [sendError, setSendError] = useState("");
   const inputRef = useRef(null);
@@ -147,7 +91,6 @@ function App() {
 
   const newChat = () => {
     setMessages([]);
-    setInteractionId(null);
     setValue("");
     setFile(null);
     setFileError("");
@@ -162,7 +105,11 @@ function App() {
     const extension = selected.name.split(".").pop()?.toLowerCase() || "";
     const mimeType = MIME_BY_EXTENSION[extension] || selected.type;
     if (!Object.values(MIME_BY_EXTENSION).includes(mimeType)) {
-      setFileError("Unsupported file type. Please select a supported image or document.");
+      setFileError("Unsupported file type.");
+      return;
+    }
+    if (!TEXT_MIME_TYPES.has(mimeType)) {
+      setFileError("Nemotron currently accepts text files only: TXT, Markdown, CSV, JSON, HTML, or XML.");
       return;
     }
     if (selected.size > MAX_FILE_BYTES) {
@@ -189,12 +136,10 @@ function App() {
     setSendError("");
     setLoading(true);
     setLoadingDetails(false);
-    setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Opening the link..." : "Thinking...");
+    setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Thinking..." : "Thinking...");
     const detailParts = [];
-    if (searchMode === "on") detailParts.push("Google Search is enabled.");
-    else if (searchMode === "auto") detailParts.push("Web search activates automatically for current or research questions.");
-    if (getUrls(text).length) detailParts.push("The public link will be inspected with URL Context.");
-    if (selectedFile) detailParts.push("The attachment will be sent to Gemini for analysis.");
+    if (getUrls(text).length) detailParts.push("Web browsing is not connected yet; Nemotron will not open the link.");
+    if (selectedFile) detailParts.push("The text attachment will be sent to Nemotron for analysis.");
     detailParts.push("Thinking level: " + thinkingLevel + ".");
     setLoadingDescription(detailParts.join(" "));
 
@@ -208,8 +153,8 @@ function App() {
         body: JSON.stringify({
           text,
           attachment,
-          previousInteractionId: interactionId,
-          searchMode,
+          messages: messages.filter(message => !message.isError && ["user", "assistant"].includes(message.role))
+            .map(message => ({ role: message.role, text: message.text || "" })),
           thinkingLevel
         })
       });
@@ -227,19 +172,8 @@ function App() {
         throw new Error((data.error || "AI request failed (HTTP " + response.status + ").") + details);
       }
 
-      if (data.status === "in_progress" || data.status === "queued" || (data.interactionId && !data.reply)) {
-        if (!data.interactionId) throw new Error("Gemini started a task but did not return its ID.");
-        setInteractionId(data.interactionId);
-        setLoadingLabel("Working on your request...");
-        data = await pollForCompletion(data.interactionId, (elapsedMs) => {
-          const elapsedSeconds = Math.floor(elapsedMs / 1000);
-          setLoadingLabel(elapsedSeconds > 30 ? "Still working through the request..." : "Working on your request...");
-        });
-      }
-
       if (!data.reply) throw new Error("The AI service completed but returned an empty answer.");
 
-      if (data.interactionId) setInteractionId(data.interactionId);
       setMessages(old => [...old, {
         role: "assistant",
         text: data.reply,
@@ -257,10 +191,6 @@ function App() {
     }
   };
 
-  const rotateSearchMode = () => {
-    setSearchMode(current => current === "auto" ? "on" : current === "on" ? "off" : "auto");
-  };
-
   return (
     <div className={dark ? "app dark" : "app light"}>
       {sidebar && (
@@ -273,8 +203,8 @@ function App() {
           <button className="new-chat" onClick={newChat} disabled={loading}><Plus size={18}/> New chat</button>
           <div className="side-label">WORKSPACE</div>
           <div className="side-item active"><MessageSquare size={17}/> Chat</div>
-          <div className="side-item"><Globe size={17}/> Web research <small>Ready</small></div>
-          <div className="side-item"><FileText size={17}/> File analysis <small>Ready</small></div>
+          <div className="side-item"><Globe size={17}/> Web research <small>Not connected</small></div>
+          <div className="side-item"><FileText size={17}/> Text files <small>Ready</small></div>
           <div className="side-bottom">
             <div className="avatar">O</div>
             <div><b>Guest</b><small>Guest session</small></div>
@@ -289,7 +219,7 @@ function App() {
             <span className="model">OUS AI <span className="beta">BETA</span></span>
           </div>
           <div className="top-actions">
-            <span className="model-capability"><ShieldCheck size={15}/> Web · Images · Files</span>
+            <span className="model-capability"><ShieldCheck size={15}/> Nemotron · Text · Reasoning</span>
             <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle theme">
               {dark ? <Sun size={18}/> : <Moon size={18}/>}
             </button>
@@ -302,12 +232,12 @@ function App() {
               <div className="hero-icon"><Bot size={32}/></div>
               <div className="eyebrow">YOUR AI WORKSPACE</div>
               <h1>What can I help<br/><span>you with today?</span></h1>
-              <p>Ask questions, research the web, inspect images and understand documents.</p>
+              <p>Chat with Nemotron, reason through problems, and analyze supported text files.</p>
               <div className="capability-grid">
-                <div><Globe size={18}/><b>Web research</b><small>Search current information and cite sources</small></div>
-                <div><ExternalLink size={18}/><b>Read links</b><small>Open public pages and inspect their content</small></div>
-                <div><Image size={18}/><b>Understand images</b><small>Ask questions about pictures and screenshots</small></div>
-                <div><FileText size={18}/><b>Read files</b><small>Analyze PDFs and common office documents</small></div>
+                <div><Brain size={18}/><b>Advanced reasoning</b><small>Work through complex questions and plans</small></div>
+                <div><MessageSquare size={18}/><b>Multilingual chat</b><small>Communicate in your preferred language</small></div>
+                <div><FileText size={18}/><b>Text file analysis</b><small>Analyze TXT, Markdown, CSV, JSON, HTML, and XML</small></div>
+                <div><ShieldCheck size={18}/><b>Private API key</b><small>Stored server-side in Vercel</small></div>
               </div>
               <div className="suggestions">
                 <button onClick={() => setValue("ابحث عن أحدث أخبار الذكاء الاصطناعي اليوم مع المصادر.")}><span>✦</span> Research the web</button>
@@ -406,11 +336,11 @@ function App() {
                     ref={fileInputRef}
                     type="file"
                     hidden
-                    accept=".png,.jpg,.jpeg,.webp,.bmp,.pdf,.doc,.docx,.dotx,.ppt,.pptx,.odp,.xls,.xlsx,.ods,.odt,.txt,.md,.csv,.json,.html,.htm,.xml"
+                    accept=".txt,.md,.csv,.json,.html,.htm,.xml"
                     onChange={chooseFile}
                   />
-                  <button className={"mode-chip " + (searchMode === "on" ? "selected" : "")} onClick={rotateSearchMode} title="Cycle web search: Auto, On, Off">
-                    <Globe size={14}/><span>Web: {searchMode === "auto" ? "Auto" : searchMode === "on" ? "On" : "Off"}</span>
+                  <button className="mode-chip" disabled title="Web search will be connected in a later update">
+                    <Globe size={14}/><span>Web: Off</span>
                   </button>
                   <label className="thinking-control" title="Choose reasoning depth">
                     <Brain size={14}/>
@@ -428,7 +358,7 @@ function App() {
                 </div>
               </div>
             </div>
-            <div className="privacy-note">Messages and uploaded files are processed and interactions are stored by Google Gemini for up to 7 days to support chat continuity. Do not upload passwords, payment details, or confidential files.</div>
+            <div className="privacy-note">Messages and supported text files are sent to NVIDIA's hosted model API. Do not submit passwords, payment details, or confidential information.</div>
             <div className="disclaimer">OUS AI can make mistakes. Check important information and open sources to verify.</div>
             {sendError && <div className="send-error" role="status">{sendError}</div>}
           </div>
