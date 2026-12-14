@@ -196,7 +196,7 @@ function App() {
     setSendError("");
     setLoading(true);
     setLoadingDetails(false);
-    setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Opening the link..." : "Thinking...");
+    setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Thinking..." : "Thinking...");
     const detailParts = [];
     if (getUrls(text).length) detailParts.push("Web browsing is not connected yet; Nemotron will not open the link.");
     if (selectedFile) detailParts.push("The text attachment will be sent to Nemotron for analysis.");
@@ -233,7 +233,7 @@ function App() {
       }
 
       if (data.status === "in_progress" || data.status === "queued" || (data.interactionId && !data.reply)) {
-        if (!data.interactionId) throw new Error("Gemini started a task but did not return its ID.");
+        if (!data.interactionId) throw new Error("NVIDIA returned a pending task without an ID.");
         setInteractionId(data.interactionId);
         setLoadingLabel("Working on your request...");
         data = await pollForCompletion(data.interactionId, (elapsedMs) => {
