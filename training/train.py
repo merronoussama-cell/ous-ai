@@ -1,6 +1,5 @@
 import argparse
 import json
-import math
 from pathlib import Path
 
 import torch
@@ -60,7 +59,7 @@ def main():
     parser.add_argument("--data", default="data/example.txt")
     parser.add_argument("--steps", type=int, default=300)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--block-size", type=int, default=128)
+    parser.add_argument("--block-size", type=int, default=64)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
