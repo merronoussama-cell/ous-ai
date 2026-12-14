@@ -78,7 +78,7 @@ async function handleRequest(req) {
 
     let prompt = text || "Please inspect the attached text file and explain its contents.";
     if (attachment) {
-      const name = String(attachment.name || "attachment").replace(/[\\r\\n\\0]/g, "").slice(0, 180);
+      const name = String(attachment.name || "attachment").replace(/[\r\n\0]/g, "").slice(0, 180);
       const mimeType = String(attachment.mimeType || "").toLowerCase().split(";")[0].trim();
       if (!TEXT_MIME_TYPES.has(mimeType)) {
         return json(415, { error: "Nemotron 3 Ultra accepts text input only in this integration. Images and PDF/Word/Excel/PowerPoint files are not supported yet. You can upload TXT, Markdown, CSV, JSON, HTML, or XML files." });
