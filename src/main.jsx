@@ -67,63 +67,6 @@ async function prepareAttachment(file) {
 }
 
 
-async function pollForCompletion(interactionId, onProgress) {
-  const pollStartedAt = Date.now();
-  const deadline = pollStartedAt + 15 * 60 * 1000;
-  let consecutiveFailures = 0;
-  let pollDelayMs = 3000;
-
-  while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, pollDelayMs));
-
-    let response;
-    try {
-      response = await fetch(
-        "/api/chat?id=" + encodeURIComponent(interactionId),
-        { method: "GET", cache: "no-store" }
-      );
-    } catch (error) {
-      consecutiveFailures += 1;
-      if (consecutiveFailures > 5) throw new Error("Connection to OUS AI was lost while checking the result. Please try again.");
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-
-    if (response.status === 429 || response.status >= 500) {
-      consecutiveFailures += 1;
-      if (consecutiveFailures > 5) throw new Error("The result service is temporarily unavailable. Please try again.");
-      await new Promise(resolve => setTimeout(resolve, 5000));
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-    consecutiveFailures = 0;
-    const raw = await response.text();
-    let data;
-    try {
-      data = raw ? JSON.parse(raw) : {};
-    } catch {
-      throw new Error("The status endpoint returned an unreadable response.");
-    }
-
-    if (response.status === 202 || ["in_progress", "queued", "requires_action"].includes(data.status)) {
-      pollDelayMs = Math.min(Math.round(pollDelayMs * 1.45), 12000);
-      onProgress?.(Date.now() - pollStartedAt);
-      continue;
-    }
-
-    if (!response.ok) {
-      const details = data.details ? "\\n" + data.details : "";
-      throw new Error((data.error || "Could not retrieve the completed answer.") + details);
-    }
-
-    if (data.status === "completed" && data.reply) return data;
-    if (data.reply) return data;
-    throw new Error(data.error || "The task ended without returning an answer.");
-  }
-
-  throw new Error("This request is still running after 15 minutes. Start a new chat or try a shorter request.");
-}
-
 function getUrls(text) {
   return (String(text || "").match(/https?:\/\/[^\s<>"'`]+/gi) || []).map(url => url.replace(/[),.!?;:]+$/g, ""));
 }
@@ -138,9 +81,7 @@ function App() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState("Thinking...");
   const [loadingDescription, setLoadingDescription] = useState("");
-  const [searchMode, setSearchMode] = useState("auto");
   const [thinkingLevel, setThinkingLevel] = useState("medium");
-  const [interactionId, setInteractionId] = useState(null);
   const [fileError, setFileError] = useState("");
   const [sendError, setSendError] = useState("");
   const inputRef = useRef(null);
@@ -150,7 +91,6 @@ function App() {
 
   const newChat = () => {
     setMessages([]);
-    setInteractionId(null);
     setValue("");
     setFile(null);
     setFileError("");
@@ -232,19 +172,8 @@ function App() {
         throw new Error((data.error || "AI request failed (HTTP " + response.status + ").") + details);
       }
 
-      if (data.status === "in_progress" || data.status === "queued" || (data.interactionId && !data.reply)) {
-        if (!data.interactionId) throw new Error("NVIDIA returned a pending task without an ID.");
-        setInteractionId(data.interactionId);
-        setLoadingLabel("Working on your request...");
-        data = await pollForCompletion(data.interactionId, (elapsedMs) => {
-          const elapsedSeconds = Math.floor(elapsedMs / 1000);
-          setLoadingLabel(elapsedSeconds > 30 ? "Still working through the request..." : "Working on your request...");
-        });
-      }
-
       if (!data.reply) throw new Error("The AI service completed but returned an empty answer.");
 
-      if (data.interactionId) setInteractionId(data.interactionId);
       setMessages(old => [...old, {
         role: "assistant",
         text: data.reply,
@@ -260,10 +189,6 @@ function App() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const rotateSearchMode = () => {
-    setSearchMode(current => current === "auto" ? "on" : current === "on" ? "off" : "auto");
   };
 
   return (
