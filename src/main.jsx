@@ -49,7 +49,10 @@ async function prepareAttachment(file) {
   const extension = file.name.split(".").pop()?.toLowerCase() || "";
   const mimeType = MIME_BY_EXTENSION[extension] || file.type;
   if (!Object.values(MIME_BY_EXTENSION).includes(mimeType)) {
-    throw new Error("This file type is not supported. Choose an image, PDF, Word, Excel, PowerPoint, OpenDocument, TXT, Markdown, CSV, JSON, or HTML file.");
+    throw new Error("This file type is not supported.");
+  }
+  if (!TEXT_MIME_TYPES.has(mimeType)) {
+    throw new Error("Nemotron currently accepts text files only: TXT, Markdown, CSV, JSON, HTML, or XML.");
   }
   if (file.size > MAX_FILE_BYTES) {
     throw new Error("This file is larger than 3 MB. Please compress it or choose a smaller file.");
@@ -162,7 +165,11 @@ function App() {
     const extension = selected.name.split(".").pop()?.toLowerCase() || "";
     const mimeType = MIME_BY_EXTENSION[extension] || selected.type;
     if (!Object.values(MIME_BY_EXTENSION).includes(mimeType)) {
-      setFileError("Unsupported file type. Please select a supported image or document.");
+      setFileError("Unsupported file type.");
+      return;
+    }
+    if (!TEXT_MIME_TYPES.has(mimeType)) {
+      setFileError("Nemotron currently accepts text files only: TXT, Markdown, CSV, JSON, HTML, or XML.");
       return;
     }
     if (selected.size > MAX_FILE_BYTES) {
@@ -191,10 +198,8 @@ function App() {
     setLoadingDetails(false);
     setLoadingLabel(selectedFile ? "Reading your file..." : getUrls(text).length ? "Opening the link..." : "Thinking...");
     const detailParts = [];
-    if (searchMode === "on") detailParts.push("Google Search is enabled.");
-    else if (searchMode === "auto") detailParts.push("Web search activates automatically for current or research questions.");
-    if (getUrls(text).length) detailParts.push("The public link will be inspected with URL Context.");
-    if (selectedFile) detailParts.push("The attachment will be sent to Gemini for analysis.");
+    if (getUrls(text).length) detailParts.push("Web browsing is not connected yet; Nemotron will not open the link.");
+    if (selectedFile) detailParts.push("The text attachment will be sent to Nemotron for analysis.");
     detailParts.push("Thinking level: " + thinkingLevel + ".");
     setLoadingDescription(detailParts.join(" "));
 
@@ -208,8 +213,8 @@ function App() {
         body: JSON.stringify({
           text,
           attachment,
-          previousInteractionId: interactionId,
-          searchMode,
+          messages: messages.filter(message => !message.isError && ["user", "assistant"].includes(message.role))
+            .map(message => ({ role: message.role, text: message.text || "" })),
           thinkingLevel
         })
       });
@@ -273,8 +278,8 @@ function App() {
           <button className="new-chat" onClick={newChat} disabled={loading}><Plus size={18}/> New chat</button>
           <div className="side-label">WORKSPACE</div>
           <div className="side-item active"><MessageSquare size={17}/> Chat</div>
-          <div className="side-item"><Globe size={17}/> Web research <small>Ready</small></div>
-          <div className="side-item"><FileText size={17}/> File analysis <small>Ready</small></div>
+          <div className="side-item"><Globe size={17}/> Web research <small>Not connected</small></div>
+          <div className="side-item"><FileText size={17}/> Text files <small>Ready</small></div>
           <div className="side-bottom">
             <div className="avatar">O</div>
             <div><b>Guest</b><small>Guest session</small></div>
@@ -289,7 +294,7 @@ function App() {
             <span className="model">OUS AI <span className="beta">BETA</span></span>
           </div>
           <div className="top-actions">
-            <span className="model-capability"><ShieldCheck size={15}/> Web · Images · Files</span>
+            <span className="model-capability"><ShieldCheck size={15}/> Nemotron · Text · Reasoning</span>
             <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle theme">
               {dark ? <Sun size={18}/> : <Moon size={18}/>}
             </button>
@@ -302,12 +307,12 @@ function App() {
               <div className="hero-icon"><Bot size={32}/></div>
               <div className="eyebrow">YOUR AI WORKSPACE</div>
               <h1>What can I help<br/><span>you with today?</span></h1>
-              <p>Ask questions, research the web, inspect images and understand documents.</p>
+              <p>Chat with Nemotron, reason through problems, and analyze supported text files.</p>
               <div className="capability-grid">
-                <div><Globe size={18}/><b>Web research</b><small>Search current information and cite sources</small></div>
-                <div><ExternalLink size={18}/><b>Read links</b><small>Open public pages and inspect their content</small></div>
-                <div><Image size={18}/><b>Understand images</b><small>Ask questions about pictures and screenshots</small></div>
-                <div><FileText size={18}/><b>Read files</b><small>Analyze PDFs and common office documents</small></div>
+                <div><Brain size={18}/><b>Advanced reasoning</b><small>Work through complex questions and plans</small></div>
+                <div><MessageSquare size={18}/><b>Multilingual chat</b><small>Communicate in your preferred language</small></div>
+                <div><FileText size={18}/><b>Text file analysis</b><small>Analyze TXT, Markdown, CSV, JSON, HTML, and XML</small></div>
+                <div><ShieldCheck size={18}/><b>Private API key</b><small>Stored server-side in Vercel</small></div>
               </div>
               <div className="suggestions">
                 <button onClick={() => setValue("ابحث عن أحدث أخبار الذكاء الاصطناعي اليوم مع المصادر.")}><span>✦</span> Research the web</button>
@@ -406,11 +411,11 @@ function App() {
                     ref={fileInputRef}
                     type="file"
                     hidden
-                    accept=".png,.jpg,.jpeg,.webp,.bmp,.pdf,.doc,.docx,.dotx,.ppt,.pptx,.odp,.xls,.xlsx,.ods,.odt,.txt,.md,.csv,.json,.html,.htm,.xml"
+                    accept=".txt,.md,.csv,.json,.html,.htm,.xml"
                     onChange={chooseFile}
                   />
-                  <button className={"mode-chip " + (searchMode === "on" ? "selected" : "")} onClick={rotateSearchMode} title="Cycle web search: Auto, On, Off">
-                    <Globe size={14}/><span>Web: {searchMode === "auto" ? "Auto" : searchMode === "on" ? "On" : "Off"}</span>
+                  <button className="mode-chip" disabled title="Web search will be connected in a later update">
+                    <Globe size={14}/><span>Web: Off</span>
                   </button>
                   <label className="thinking-control" title="Choose reasoning depth">
                     <Brain size={14}/>
@@ -428,7 +433,7 @@ function App() {
                 </div>
               </div>
             </div>
-            <div className="privacy-note">Messages and uploaded files are processed and interactions are stored by Google Gemini for up to 7 days to support chat continuity. Do not upload passwords, payment details, or confidential files.</div>
+            <div className="privacy-note">Messages and supported text files are sent to NVIDIA's hosted model API. Do not submit passwords, payment details, or confidential information.</div>
             <div className="disclaimer">OUS AI can make mistakes. Check important information and open sources to verify.</div>
             {sendError && <div className="send-error" role="status">{sendError}</div>}
           </div>
