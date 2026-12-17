@@ -58,8 +58,8 @@ async function enforceRateLimit(req) {
     return { ok: false, unavailable: true };
   }
 
-  const ip = req.headers.get("x-real-ip") ||
-    (req.headers.get("x-forwarded-for") || "").split(",").at(-1)?.trim();
+  // Trust only the platform-provided client IP header; do not trust a client-supplied X-Forwarded-For value.
+  const ip = req.headers.get("x-real-ip");
   if (!ip) return { ok: false, unavailable: true };
 
   const ipHash = createHash("sha256").update(ip).digest("hex").slice(0, 32);
